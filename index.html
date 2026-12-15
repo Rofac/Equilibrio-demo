@@ -455,12 +455,12 @@ window.MARCA = 'RoFac'; window.VERSION = '1.0'; window.MARCA_SIGLA = 'RF'; windo
    ================================================================ */
 window.CONFIG_NUBE = {
   gimnasio: 'equilibrio',
-  apiKey: 'PEGAR_AQUI',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyD-PAYkxkO810vlArn4q8dFFTT61V5tdGk',
+  authDomain: 'equilibrio-9177e.firebaseapp.com',
+  projectId: 'equilibrio-9177e',
+  storageBucket: 'equilibrio-9177e.firebasestorage.app',
+  messagingSenderId: '702580551193',
+  appId: '1:702580551193:web:14411d9536ac26192d4488',
   moduloVentas: false,
   nombre: 'Equilibrio Espacio Fitness',
   color: 'violeta',
@@ -512,39 +512,29 @@ DEMO.cargar = async function () {
   const pr = {}; (await A('/api/t/profesores')).forEach(x => { pr[x.nombre] = x.id; });
   const ac = {}; (await A('/api/t/actividades')).forEach(x => { ac[x.nombre] = x.id; });
   const F = pr['Fiorela Alvarez'], J = pr['Jessica'];
-  /* 1.0.3: grupos (cada uno con sus días) */
-  const grupos = [['Pilates Reformer', [0, 2, 4], '08:00', F, 6], ['Pilates Reformer', [0, 2], '18:00', F, 6], ['Pilates Reformer', [1, 3], '16:00', J, 6],
-    ['Pilates Reformer', [4], '18:00', J, 6], ['Pilates Mat', [1, 3], '09:00', J, 8], ['Yoga Fitness', [1, 3], '19:00', F, 10]];
+  /* demo chica para mostrar: 2 grupos y 3 alumnas */
+  const grupos = [['Pilates Reformer', [1, 3], '16:00', F, 6], ['Yoga Fitness', [0, 2], '19:00', J, 10]];
   const G = [];
   for (const [act, dias, h, prof, cupo] of grupos) {
     const [hh, mm] = h.split(':'); G.push((await A('/api/grupos', { actividad_id: ac[act], profesor_id: prof, dias, hora_inicio: h, hora_fin: String(+hh + 1).padStart(2, '0') + ':' + mm, cupo })).id);
   }
-  const N = ['Sofía Gómez', 'Carla Ruiz', 'Marina López', 'Ana Benítez', 'Lucía Sosa', 'Paula Romero', 'Valeria Díaz', 'Julieta Paz', 'Romina Acosta', 'Gabriela Núñez',
-    'Florencia Ríos', 'Micaela Vera', 'Daniela Molina', 'Noelia Castro', 'Agustina Ledesma', 'Belén Herrera'];
+  const AL = [['Sofía Gómez', F, '', 'Reformer 2 veces por semana', undefined, 0],
+              ['Carla Ruiz', F, 'Hernia de disco L5: evitar flexión fuerte', 'Reformer 2 veces por semana', d2(2), 0],
+              ['Marina López', J, '', 'Yoga 2 veces por semana', d2(-4), 1]];
   const ids = [];
-  for (let i = 0; i < N.length; i++) {
-    const r = await A('/api/alumnos', { nombre: N[i], documento: String(32000000 + i * 137), telefono: '11 0000-' + String(1000 + i), profesor_id: i % 4 === 3 ? J : F,
-      fecha_nac: i === 2 ? d2(4).replace(/^\d{4}/, '1990') : '', observaciones: i === 1 ? 'Hernia de disco L5: evitar flexión fuerte' : i === 5 ? 'Embarazo de 4 meses' : '' });
+  for (let i = 0; i < AL.length; i++) {
+    const [nombre, prof, obs, pl, venc, g] = AL[i];
+    const r = await A('/api/alumnos', { nombre, documento: String(32000000 + i * 137), telefono: '11 0000-' + String(1000 + i), profesor_id: prof, observaciones: obs });
     ids.push(r.id);
+    await A('/api/cobros', Object.assign({ alumno_id: r.id, abono_id: ab[pl], medio: i === 1 ? 'EFECTIVO' : 'TRANSFERENCIA' }, venc ? { vencimiento: venc } : {}));
+    await A(`/api/grupos/${G[g]}/alumna`, { alumno_id: r.id, desde: d2(-30) });
   }
-  const plan = i => i < 6 ? 'Reformer 2 veces por semana' : i < 9 ? 'Reformer 3 veces por semana' : i < 12 ? 'Pilates Mat 2 veces por semana' : 'Yoga 2 veces por semana';
-  for (let i = 0; i < ids.length; i++) {
-    const venc = i === 6 ? d2(-4) : i === 11 ? d2(-9) : i === 3 ? d2(2) : i === 13 ? d2(4) : undefined;
-    await A('/api/cobros', Object.assign({ alumno_id: ids[i], abono_id: ab[plan(i)], medio: i % 3 === 0 ? 'EFECTIVO' : 'TRANSFERENCIA' }, venc ? { vencimiento: venc } : {}));
-  }
-  const lunes = d2(-((new Date(hoyN * 86400000).getUTCDay() + 6) % 7));
-  const enGrupo = [[0, [6, 7, 8]], [1, [0, 1, 2, 3, 4, 5]], [2, [10, 13, 15]], [3, [7]], [4, [9, 10, 11]], [5, [12, 13, 14, 15]]];
-  for (const [g, al] of enGrupo) for (const i of al) await A(`/api/grupos/${G[g]}/alumna`, { alumno_id: ids[i], desde: d2(-30) });
+  /* asistencia de la semana pasada en Reformer martes y jueves, para que se vea el resumen */
   const claseDe = async (g, dia) => (await A(`/api/grupos/${G[g]}`)).clases.find(c => c.dia_semana === dia).id;
-  const miercoles = d2(-((new Date(hoyN * 86400000).getUTCDay() + 6) % 7) + 2);
-  const c18 = await claseDe(1, 2);
-  await A('/api/turnos/marcar', { clase_id: c18, alumno_id: ids[3], fecha: miercoles, estado: 'AVISO' });
-  await A('/api/turnos/reservar', { clase_id: c18, alumno_id: ids[9], fecha: miercoles });
-  /* asistencia de la semana pasada en el grupo de martes y jueves 16 hs, para que se vea el resumen del mes */
-  const c16m = await claseDe(2, 1), c16j = await claseDe(2, 3), lunesPas = d2(-((new Date(hoyN * 86400000).getUTCDay() + 6) % 7) - 7);
-  const mar = d2(-((new Date(hoyN * 86400000).getUTCDay() + 6) % 7) - 6), jue = d2(-((new Date(hoyN * 86400000).getUTCDay() + 6) % 7) - 4);
-  for (const [c, f, est] of [[c16m, mar, ['PRESENTE', 'PRESENTE', 'AUSENTE']], [c16j, jue, ['PRESENTE', 'AVISO', 'PRESENTE']]])
-    for (let k = 0; k < 3; k++) { try { await A('/api/turnos/marcar', { clase_id: c, alumno_id: ids[[10, 13, 15][k]], fecha: f, estado: est[k] }); } catch (e) {} }
+  const base = -((new Date(hoyN * 86400000).getUTCDay() + 6) % 7);
+  const c16m = await claseDe(0, 1), c16j = await claseDe(0, 3);
+  for (const [c, f, est] of [[c16m, d2(base - 6), ['PRESENTE', 'PRESENTE']], [c16j, d2(base - 4), ['PRESENTE', 'AVISO']]])
+    for (let k = 0; k < 2; k++) { try { await A('/api/turnos/marcar', { clase_id: c, alumno_id: ids[k], fecha: f, estado: est[k] }); } catch (e) {} }
   await A('/api/usuarios', { usuario: 'jessica', nombre: 'Jessica', clave: 'jessi123', rol: 'USUARIO', permisos: ['alumnos_ver', 'asistencias', 'turnos'], profesor_id: J, solo_sus_alumnos: 0 });
 };
 
